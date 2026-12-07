@@ -7,12 +7,18 @@
 Открытые данные (`report/data.json`, `report/goodpoint_*.html`) и Excel-файлы в репозиторий
 не попадают — см. `.gitignore`. Репозиторий публичный.
 
-## Обновить отчёт
+## Добавить новый месяц
+
+Помесячные данные хранятся зашифрованными в `data/months.enc` (тем же паролем), поэтому
+старые Excel-файлы для пересборки не нужны.
 
 ```bash
-python3 scripts/compute.py психологи.xlsx стажёры.xlsx новые_клиенты.xlsx > report/data.json
-python3 scripts/build.py report/data.json report/goodpoint_YYYY-MM.html
-GP_PASSWORD='пароль' python3 scripts/encrypt.py report/goodpoint_YYYY-MM.html docs/index.html
+export GP_PASSWORD='пароль'
+python3 scripts/compute.py 2026-12 специалисты.xlsx стажёры.xlsx новые_контакты.xlsx > month.json
+python3 scripts/store.py add month.json
+python3 scripts/store.py export > all.json
+python3 scripts/build.py all.json report.html
+python3 scripts/encrypt.py report.html docs/index.html
 ```
 
-Чтобы сменить пароль, достаточно заново выполнить последнюю команду с новым паролем.
+`report.html`, `all.json` и `month.json` не коммитить — это открытые данные.

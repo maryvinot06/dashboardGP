@@ -1,179 +1,199 @@
-"""Расчёт показателей Good Point из трёх Excel-выгрузок.
+"""Расчёт показателей Good Point за один месяц из трёх Excel-выгрузок.
 
-Использование:
-  python3 scripts/compute.py <психологи.xlsx> <стажёры.xlsx> <новые_клиенты.xlsx> > data.json
+  python3 scripts/compute.py 2026-11 <психологи.xlsx> <стажёры.xlsx> <новые_контакты.xlsx> > month.json
+
+Столбцы ищутся по названию. Если в выгрузке нет «Дата создания» или PROMOCODE,
+недельная/дневная динамика и промокоды за этот месяц будут пустыми (null).
 """
 import sys, re, json, datetime as dt
 from collections import Counter, defaultdict
 from urllib.parse import urlparse, parse_qs
 import openpyxl
 
+
 def rows(path):
     ws = openpyxl.load_workbook(path, data_only=True).active
     it = ws.iter_rows(values_only=True)
-    head = next(it)
-    return list(head), [r for r in it if any(v is not None for v in r)]
+    head = [str(h).strip() if h is not None else "" for h in next(it)]
+    return head, [r for r in it if any(v is not None for v in r)]
+
 
 def pdate(s):
-    return dt.datetime.strptime(s.strip(), "%d.%m.%Y %H:%M:%S").date()
+    if isinstance(s, dt.datetime): return s.date()
+    return dt.datetime.strptime(str(s).strip(), "%d.%m.%Y %H:%M:%S").date()
 
-# Недели внутри месяца: пн–вс, обрезанные границами данных
-def week_key(d):
-    monday = d - dt.timedelta(days=d.weekday())
-    return monday
 
-# ---------- Психологи ----------
-ALIASES = {  # варианты написания одного и того же специалиста
+def week_key(d):  # понедельник недели
+    return d - dt.timedelta(days=d.weekday())
+
+
+# ---------- имена специалистов ----------
+ALIASES = {  # варианты написания одного и того же специалиста (подтверждены)
     "настя осипова": "Анастасия Осипова",
     "даша бахтеева": "Дарья Бахтеева",
     "ксюша карпова": "Ксения Карпова",
 }
+
+
 def norm_name(s):
-    s = re.sub(r"\s+", " ", s).strip()
+    s = re.sub(r"\s+", " ", str(s)).strip()
     key = s.lower().replace("ё", "е")
     if key in ALIASES: return ALIASES[key]
     return " ".join(w[:1].upper() + w[1:].lower() for w in s.split(" "))
 
-P_BOOK = re.compile(r"^\s*\d{1,2} \S+ \d{1,2}:\d{2} - \d+x\d+ = \d+\s+(.+?)\s*$")
-P_PAY = re.compile(r"^\s*(Оплата .*?консультации(?: онлайн)?)\s+(.+?) - (\d+)x\d+ = \d+\s*$")
-P_PACK = re.compile(r"^\s*Пакет (\d+) .*?консультаций - (\d+)x\d+ = \d+\s+(.+?)\s*$")
+
+def kind_of(text):
+    t = text.lower()
+    return ("Семейная" if "семейн" in t else "Детская" if "детск" in t
+            else "Очная" if "очн" in t else "Индивидуальная")
+
+
+P_BOOK = re.compile(r"^\s*\d{1,2} \S+ \d{1,2}:\d{2} - \d+x\d+ = \d+\s+(.+?)\s*$")   # 12 октября 20:00 - 1x4400 = 4400 Имя
+P_NAME_DATE = re.compile(r"^\s*([^\d]+?)\s+\d{1,2} \S+ \d{1,2}:\d{2}\s*$")          # Имя 27 ноября 17:00
+P_PAY = re.compile(r"^\s*(Оплата [^\d]*?консультации(?: онлайн)?)\s+([^\d]+?)(?:\s+-\s+\d+x\d+ = \d+)?\s*$")
+P_PACK = re.compile(r"^\s*Пакет \d+")
+P_TAIL_NAME = re.compile(r"([А-ЯЁA-Z][а-яёa-z]+ [А-ЯЁA-Z][а-яёa-z]+)\s*$")
+
 
 def parse_psy(text):
+    """-> (специалист, тип консультации). Одна строка = одна сессия (пакет = одна строка)."""
+    text = str(text)
     m = P_BOOK.match(text)
-    if m: return norm_name(m.group(1)), "Индивидуальная", 1
-    m = P_PACK.match(text)
-    if m: return norm_name(m.group(3)), "Пакет консультаций", int(m.group(2))
+    if m: return norm_name(m.group(1)), "Индивидуальная"
+    if P_PACK.match(text):
+        m = P_TAIL_NAME.search(text)
+        if m: return norm_name(m.group(1)), "Пакет консультаций"
     m = P_PAY.match(text)
-    if m:
-        kind = m.group(1)
-        k = ("Семейная" if "семейн" in kind else "Детская" if "детск" in kind
-             else "Очная" if "очн" in kind else "Индивидуальная")
-        return norm_name(m.group(2)), k, int(m.group(3))
-    if not re.search(r"\d", text):
-        return norm_name(text), "Индивидуальная", 1
+    if m: return norm_name(m.group(2)), kind_of(m.group(1))
+    m = P_NAME_DATE.match(text)
+    if m: return norm_name(m.group(1)), "Индивидуальная"
+    if not re.search(r"\d", text) and not text.lower().startswith(("оплата", "пакет")):
+        return norm_name(text), "Индивидуальная"   # только имя специалиста
     raise ValueError("Не распознана строка: " + text)
 
-def main(psy_path, tr_path, new_path):
-    out = {}
+
+def col(head, *names):
+    for n in names:
+        if n in head: return head.index(n)
+    return None
+
+
+def val(r, i):
+    if i is None: return None
+    v = r[i]
+    return str(v).strip() or None if v is not None else None
+
+
+def compute(month, psy_path, tr_path, new_path):
+    y, mo = map(int, month.split("-"))
+    m_start = dt.date(y, mo, 1)
+    m_end = (dt.date(y + mo // 12, mo % 12 + 1, 1) - dt.timedelta(days=1))
+    out = {"month": month, "has_dates": False, "has_promo": False}
+
     # ---- психологи
     h, data = rows(psy_path)
-    assert h[:3] == ["Дата создания", "Дата записи 1", "PROMOCODE"], h
+    i_d, i_txt, i_pr = col(h, "Дата создания"), col(h, "Дата записи 1"), col(h, "PROMOCODE")
+    assert i_txt is not None, h
     psy = []
     for r in data:
-        name, kind, qty = parse_psy(r[1])
-        psy.append(dict(d=pdate(r[0]), name=name, kind=kind, qty=qty,
-                        promo=(r[2] or "").strip() or None, pack=kind == "Пакет консультаций"))
+        if r[i_txt] is None: continue
+        name, kind = parse_psy(r[i_txt])
+        psy.append(dict(d=pdate(r[i_d]) if i_d is not None and r[i_d] else None,
+                        name=name, kind=kind, promo=val(r, i_pr)))
     # ---- стажёры
     h, data = rows(tr_path)
-    assert h[0] == "Этап сделки" and h[1] == "Дата создания", h
-    hi = {k: i for i, k in enumerate(h)}
+    i_n, i_d2, i_pr2 = col(h, "Этап сделки"), col(h, "Дата создания"), col(h, "PROMOCODE")
+    i_src, i_med, i_cmp = col(h, "utm_source"), col(h, "utm_medium"), col(h, "utm_campaign")
     tr = []
     for r in data:
-        tr.append(dict(d=pdate(r[1]), name=norm_name(r[0]),
-                       promo=(r[hi["PROMOCODE"]] or "").strip() or None,
-                       utm_source=(r[hi["utm_source"]] or "").strip() or None,
-                       utm_medium=(r[hi["utm_medium"]] or "").strip() or None,
-                       utm_campaign=(r[hi["utm_campaign"]] or "").strip() or None))
-    # ---- новые клиенты
+        if not r[i_n]: continue
+        tr.append(dict(d=pdate(r[i_d2]) if i_d2 is not None and r[i_d2] else None,
+                       name=norm_name(r[i_n]), promo=val(r, i_pr2),
+                       utm_source=val(r, i_src), utm_medium=val(r, i_med), utm_campaign=val(r, i_cmp)))
+    # ---- новые контакты
     h, data = rows(new_path)
-    assert h == ["Сделки"], h
-    deals = []
-    for r in data:
-        urls = re.findall(r"https?://[^\s,]+", r[0])
-        deals.append(urls)
+    assert h[0] == "Сделки", h
+    deals = [u for u in (re.findall(r"https?://[^\s,]+", str(r[0])) for r in data if r[0]) if u]
 
-    all_days = sorted({x["d"] for x in psy} | {x["d"] for x in tr})
-    d0, d1 = all_days[0], all_days[-1]
-    out["period"] = dict(start=d0.isoformat(), end=d1.isoformat(),
-                         months=sorted({d.strftime("%Y-%m") for d in all_days}))
+    has_dates = all(x["d"] for x in psy) and all(x["d"] for x in tr)
+    has_promo = i_pr is not None and i_pr2 is not None
+    out["has_dates"], out["has_promo"] = has_dates, has_promo
+    out["period"] = dict(start=m_start.isoformat(), end=m_end.isoformat())
 
-    # недели
-    weeks = []
-    w = week_key(d0)
-    while w <= d1:
-        a, b = max(w, d0), min(w + dt.timedelta(days=6), d1)
-        weeks.append(dict(key=w.isoformat(), start=a.isoformat(), end=b.isoformat(),
-                          days=(b - a).days + 1))
-        w += dt.timedelta(days=7)
-    out["weeks"] = weeks
-    def wk(d): return week_key(d).isoformat()
+    weeks, days = [], []
+    if has_dates:
+        w = week_key(m_start)
+        while w <= m_end:
+            a, b = max(w, m_start), min(w + dt.timedelta(days=6), m_end)
+            weeks.append(dict(key=w.isoformat(), start=a.isoformat(), end=b.isoformat(), days=(b - a).days + 1))
+            w += dt.timedelta(days=7)
+        days = [(m_start + dt.timedelta(days=i)).isoformat() for i in range((m_end - m_start).days + 1)]
+    out["weeks"], out["days"] = weeks or None, days or None
 
-    def series_by_week(items, keyf=None):
-        res = defaultdict(lambda: Counter())
-        for x in items:
-            res[keyf(x) if keyf else "all"][wk(x["d"])] += 1
+    def weekly(items, keyf=None):
+        if not has_dates: return None
+        res = defaultdict(Counter)
+        for x in items: res[keyf(x) if keyf else "all"][week_key(x["d"]).isoformat()] += 1
         return {k: [v.get(w["key"], 0) for w in weeks] for k, v in res.items()}
 
-    def days(items):
+    def daily(items):
+        if not has_dates: return None
         c = Counter(x["d"].isoformat() for x in items)
-        days_ = [(d0 + dt.timedelta(days=i)) for i in range((d1 - d0).days + 1)]
-        return [c.get(d.isoformat(), 0) for d in days_]
+        return [c.get(d, 0) for d in days]
 
-    out["days"] = [(d0 + dt.timedelta(days=i)).isoformat() for i in range((d1 - d0).days + 1)]
-
-    # психологи
-    pc = Counter(x["name"] for x in psy)
-    out["psy"] = dict(
-        total=len(psy),
-        by_name=pc.most_common(),
-        weekly_total=series_by_week(psy)["all"],
-        weekly_by_name=series_by_week(psy, lambda x: x["name"]),
-        daily=days(psy),
-        kinds=Counter(x["kind"] for x in psy).most_common(),
-        pack_rows=sum(x["pack"] for x in psy),
-        multi_qty_rows=sum(1 for x in psy if x["qty"] > 1 and not x["pack"]),
-        qty_sum_nonpack=sum(x["qty"] for x in psy if not x["pack"]),
-    )
-    # стажёры
-    tc = Counter(x["name"] for x in tr)
-    out["tr"] = dict(total=len(tr), by_name=tc.most_common(),
-                     weekly_total=series_by_week(tr)["all"],
-                     weekly_by_name=series_by_week(tr, lambda x: x["name"]),
-                     daily=days(tr))
-    # UTM в записях к стажёрам (сырые значения)
+    wp, wt = weekly(psy), weekly(tr)
+    out["psy"] = dict(total=len(psy), by_name=Counter(x["name"] for x in psy).most_common(),
+                      weekly_total=wp["all"] if wp else None,
+                      weekly_by_name=weekly(psy, lambda x: x["name"]), daily=daily(psy),
+                      kinds=Counter(x["kind"] for x in psy).most_common(),
+                      pack_rows=sum(x["kind"] == "Пакет консультаций" for x in psy))
+    out["tr"] = dict(total=len(tr), by_name=Counter(x["name"] for x in tr).most_common(),
+                     weekly_total=wt["all"] if wt else None,
+                     weekly_by_name=weekly(tr, lambda x: x["name"]), daily=daily(tr))
     out["tr_utm_source"] = Counter(x["utm_source"] or "Не указан" for x in tr).most_common()
     out["tr_utm_combo"] = Counter(
         " / ".join(v or "—" for v in (x["utm_source"], x["utm_medium"], x["utm_campaign"]))
         for x in tr if x["utm_source"] or x["utm_medium"] or x["utm_campaign"]).most_common()
 
-    # промокоды
-    promo = defaultdict(lambda: dict(psy=0, tr=0))
-    for x in psy:
-        if x["promo"]: promo[x["promo"]]["psy"] += 1
-    for x in tr:
-        if x["promo"]: promo[x["promo"]]["tr"] += 1
-    out["promo"] = dict(
-        psy_rows=sum(1 for x in psy if x["promo"]), tr_rows=sum(1 for x in tr if x["promo"]),
-        codes=sorted(([k, v["psy"], v["tr"]] for k, v in promo.items()), key=lambda r: -(r[1] + r[2])),
-        weekly_psy=series_by_week([x for x in psy if x["promo"]]).get("all", [0]*len(weeks)),
-        weekly_tr=series_by_week([x for x in tr if x["promo"]]).get("all", [0]*len(weeks)),
-    )
+    if has_promo:
+        promo = defaultdict(lambda: [0, 0])
+        for x in psy:
+            if x["promo"]: promo[x["promo"]][0] += 1
+        for x in tr:
+            if x["promo"]: promo[x["promo"]][1] += 1
+        pw, tw = weekly([x for x in psy if x["promo"]]), weekly([x for x in tr if x["promo"]])
+        out["promo"] = dict(psy_rows=sum(1 for x in psy if x["promo"]), tr_rows=sum(1 for x in tr if x["promo"]),
+                            codes=sorted(([k, a, b] for k, (a, b) in promo.items()), key=lambda r: -(r[1] + r[2])),
+                            weekly_psy=(pw or {}).get("all", [0] * len(weeks)) if has_dates else None,
+                            weekly_tr=(tw or {}).get("all", [0] * len(weeks)) if has_dates else None)
+    else:
+        out["promo"] = None
 
-    # новые клиенты: тип страницы
+    # новые контакты: источник — по ПЕРВОЙ ссылке в сделке
     def page_type(u):
-        p = urlparse(u)
-        path = p.path.strip("/").lower()
+        path = urlparse(u).path.strip("/").lower()
         if path == "trainee1": return "Запись к стажёрам (/trainee1)"
         if path == "interns-program": return "Программа стажёров (/interns-program)"
         if path == "pay": return "Страница оплаты (/pay)"
         if path in ("specialists", "depression"): return "Каталог и подборки специалистов"
         if path in ("", "contacts", "user_agreement"): return "Главная и служебные страницы"
         return "Личная страница психолога"
+
     def utm_src(u):
-        q = parse_qs(urlparse(u.split("#")[0]).query)
-        return q.get("utm_source", [None])[0]
-    # источник обращения определяется по ПЕРВОЙ ссылке в сделке
-    deal_type = Counter(); first_path = Counter(); src = Counter(); leads_per = Counter()
+        return parse_qs(urlparse(u.split("#")[0]).query).get("utm_source", [None])[0]
+
+    by_type, first_path, src, per = Counter(), Counter(), Counter(), Counter()
     for urls in deals:
         first = urls[0]
-        deal_type[page_type(first)] += 1
+        by_type[page_type(first)] += 1
         first_path["/" + urlparse(first).path.strip("/")] += 1
         src[utm_src(first) or "Не указан"] += 1
-        leads_per[len(urls)] += 1
-    out["new"] = dict(total=len(deals), leads_total=sum(len(u) for u in deals),
-                      by_type=deal_type.most_common(), first_path=first_path.most_common(),
-                      utm_source=src.most_common(), leads_per_deal=sorted(leads_per.items()))
-    json.dump(out, sys.stdout, ensure_ascii=False, indent=1)
+        per[len(urls)] += 1
+    out["new"] = dict(total=len(deals), leads_total=sum(map(len, deals)), by_type=by_type.most_common(),
+                      first_path=first_path.most_common(), utm_source=src.most_common(),
+                      leads_per_deal=sorted(per.items()))
+    return out
+
 
 if __name__ == "__main__":
-    main(*sys.argv[1:4])
+    json.dump(compute(*sys.argv[1:5]), sys.stdout, ensure_ascii=False, indent=1)

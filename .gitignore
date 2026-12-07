@@ -2,3 +2,6 @@
 # открытые данные и отчёт не публикуем (репозиторий публичный)
 report/data.json
 report/goodpoint_*.html
+report.html
+all.json
+month.json
