@@ -5,3 +5,4 @@ report/goodpoint_*.html
 report.html
 all.json
 month.json
+__pycache__/
