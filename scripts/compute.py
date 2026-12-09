@@ -2,6 +2,8 @@
 
   python3 scripts/compute.py 2026-11 <психологи.xlsx> <стажёры.xlsx> <новые_контакты.xlsx> > month.json
 
+Если стажёров в месяце не было, вместо файла стажёров передайте «-».
+
 Столбцы ищутся по названию. Если в выгрузке нет «Дата создания» или PROMOCODE,
 недельная/дневная динамика и промокоды за этот месяц будут пустыми (null).
 """
@@ -52,7 +54,7 @@ P_BOOK = re.compile(r"^\s*\d{1,2} \S+ \d{1,2}:\d{2} - \d+x\d+ = \d+\s+(.+?)\s*$"
 P_NAME_DATE = re.compile(r"^\s*([^\d]+?)\s+\d{1,2} \S+ \d{1,2}:\d{2}\s*$")          # Имя 27 ноября 17:00
 P_PAY = re.compile(r"^\s*(Оплата [^\d]*?консультации(?: онлайн)?)\s+([^\d]+?)(?:\s+-\s+\d+x\d+ = \d+)?\s*$")
 P_PACK = re.compile(r"^\s*Пакет \d+")
-P_TAIL_NAME = re.compile(r"([А-ЯЁA-Z][а-яёa-z]+ [А-ЯЁA-Z][а-яёa-z]+)\s*$")
+P_TAIL_NAME = re.compile(r"([А-ЯЁA-Zа-яёa-z]+ [А-ЯЁA-Zа-яёa-z]+)\s*$")
 
 
 def parse_psy(text):
@@ -100,8 +102,9 @@ def compute(month, psy_path, tr_path, new_path):
         name, kind = parse_psy(r[i_txt])
         psy.append(dict(d=pdate(r[i_d]) if i_d is not None and r[i_d] else None,
                         name=name, kind=kind, promo=val(r, i_pr)))
-    # ---- стажёры
-    h, data = rows(tr_path)
+    # ---- стажёры («-» — стажёров в месяце не было)
+    has_tr = tr_path != "-"
+    h, data = rows(tr_path) if has_tr else (["Этап сделки"], [])
     i_n, i_d2, i_pr2 = col(h, "Этап сделки"), col(h, "Дата создания"), col(h, "PROMOCODE")
     i_src, i_med, i_cmp = col(h, "utm_source"), col(h, "utm_medium"), col(h, "utm_campaign")
     tr = []
@@ -113,11 +116,17 @@ def compute(month, psy_path, tr_path, new_path):
     # ---- новые контакты
     h, data = rows(new_path)
     assert h[0] == "Сделки", h
-    deals = [u for u in (re.findall(r"https?://[^\s,]+", str(r[0])) for r in data if r[0]) if u]
+    # сделка = список заявок; заявка — ссылка на страницу, Telegram-бот или другая форма без ссылки
+    def lead(item):
+        u = re.search(r"https?://[^\s,]+", item)
+        if u: return u.group(0)
+        return "tg-bot" if item.strip().lower().startswith("telegram") else "other"
+    deals = [[lead(x) for x in re.split(r",\s*(?=Lead from:|Заявка |Telegram)", str(r[0])) if x.strip()]
+             for r in data if r[0] and str(r[0]).strip()]
 
-    has_dates = all(x["d"] for x in psy) and all(x["d"] for x in tr)
-    has_promo = i_pr is not None and i_pr2 is not None
-    out["has_dates"], out["has_promo"] = has_dates, has_promo
+    has_dates = all(x["d"] for x in psy) and (not has_tr or (i_d2 is not None and all(x["d"] for x in tr)))
+    has_promo = i_pr is not None and (not has_tr or i_pr2 is not None)
+    out["has_dates"], out["has_promo"], out["has_tr"] = has_dates, has_promo, has_tr
     out["period"] = dict(start=m_start.isoformat(), end=m_end.isoformat())
 
     weeks, days = [], []
@@ -150,8 +159,9 @@ def compute(month, psy_path, tr_path, new_path):
     out["tr"] = dict(total=len(tr), by_name=Counter(x["name"] for x in tr).most_common(),
                      weekly_total=wt["all"] if wt else None,
                      weekly_by_name=weekly(tr, lambda x: x["name"]), daily=daily(tr))
-    out["tr_utm_source"] = Counter(x["utm_source"] or "Не указан" for x in tr).most_common()
-    out["tr_utm_combo"] = Counter(
+    if not has_tr: out["tr"] = None
+    out["tr_utm_source"] = None if not has_tr else Counter(x["utm_source"] or "Не указан" for x in tr).most_common()
+    out["tr_utm_combo"] = None if not has_tr else Counter(
         " / ".join(v or "—" for v in (x["utm_source"], x["utm_medium"], x["utm_campaign"]))
         for x in tr if x["utm_source"] or x["utm_medium"] or x["utm_campaign"]).most_common()
 
@@ -185,9 +195,13 @@ def compute(month, psy_path, tr_path, new_path):
     by_type, first_path, src, per = Counter(), Counter(), Counter(), Counter()
     for urls in deals:
         first = urls[0]
-        by_type[page_type(first)] += 1
-        first_path["/" + urlparse(first).path.strip("/")] += 1
-        src[utm_src(first) or "Не указан"] += 1
+        if first in ("tg-bot", "other"):
+            label = "Telegram-бот" if first == "tg-bot" else "Другое (без ссылки)"
+            by_type[label] += 1; first_path[label] += 1; src["Не указан"] += 1
+        else:
+            by_type[page_type(first)] += 1
+            first_path["/" + urlparse(first).path.strip("/")] += 1
+            src[utm_src(first) or "Не указан"] += 1
         per[len(urls)] += 1
     out["new"] = dict(total=len(deals), leads_total=sum(map(len, deals)), by_type=by_type.most_common(),
                       first_path=first_path.most_common(), utm_source=src.most_common(),

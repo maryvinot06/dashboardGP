@@ -15,6 +15,7 @@
 ```bash
 export GP_PASSWORD='пароль'
 python3 scripts/compute.py 2026-12 специалисты.xlsx стажёры.xlsx новые_контакты.xlsx > month.json
+# если стажёров в месяце не было, вместо файла стажёров укажите -
 python3 scripts/store.py add month.json
 python3 scripts/store.py export > all.json
 python3 scripts/build.py all.json report.html

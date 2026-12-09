@@ -81,7 +81,7 @@ ul.facts{margin:0;padding-left:18px}ul.facts li{margin:6px 0;max-width:80ch}
 .tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);font-size:12.5px;padding:7px 10px;border-radius:8px;z-index:50;max-width:260px;line-height:1.4;opacity:0;transition:opacity .08s}
 .tip.on{opacity:1}
 @media (prefers-reduced-motion:reduce){.tip{transition:none}}
-.mswitch{display:inline-flex;gap:2px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:3px}
+.mswitch{display:inline-flex;flex-wrap:wrap;max-width:100%;gap:2px;background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:3px}
 .mswitch button{font:inherit;font-size:13.5px;font-weight:600;border:0;background:transparent;color:var(--muted);padding:6px 14px;border-radius:999px;cursor:pointer}
 .mswitch button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent)}
 .mswitch button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
@@ -97,7 +97,7 @@ footer{margin-top:56px;font-size:12.5px;color:var(--faint)}
 <header class="top">
   <div class="brand">Good Point<i>аналитика</i></div>
   <nav class="toc" aria-label="Разделы">
-    <a href="#overview">Обзор</a><a href="#psy">Психологи</a><a href="#tr">Стажёры</a><a href="#new">Обращения</a><a href="#promo">Промокоды</a><a href="#summary">Выводы</a>
+    <a href="#overview">Обзор</a><a href="#psy">Психологи</a><a href="#tr">Стажёры</a><a href="#new">Обращения</a><a href="#summary">Выводы</a>
   </nav>
 </header>
 
@@ -120,11 +120,11 @@ footer{margin-top:56px;font-size:12.5px;color:var(--faint)}
   <div class="card scroll" style="margin-top:16px"><h3>Изменение к предыдущему месяцу</h3><p class="cap">Все месяцы — полные календарные. Δ — изменение к предыдущему месяцу</p><div id="monthTable"></div></div>
   <div id="weeklyBlock">
     <div class="card" style="margin-top:16px"><h3>Сессии по неделям</h3><p class="cap" id="weekCap"></p>
-      <div class="legend"><span><i class="dot" style="background:var(--s1)"></i>Психологи</span><span><i class="dot" style="background:var(--s2)"></i>Стажёры</span></div>
+      <div class="legend"><span><i class="dot" style="background:var(--s1)"></i>Психологи</span><span class="lg-tr"><i class="dot" style="background:var(--s2)"></i>Стажёры</span></div>
       <div id="weekBars"></div></div>
     <div class="card scroll" style="margin-top:16px"><h3>Изменение к предыдущей неделе</h3><p class="cap">Δ считается по среднему числу сессий в день, чтобы неполные недели сравнивались корректно</p><div id="weekTable"></div></div>
     <div class="card" style="margin-top:16px"><h3>Сессии по дням</h3><p class="cap">Число записей по дате создания. Наведите курсор на график, чтобы увидеть значения за день</p>
-      <div class="legend"><span><i class="dot" style="background:var(--s1)"></i>Психологи</span><span><i class="dot" style="background:var(--s2)"></i>Стажёры</span></div>
+      <div class="legend"><span><i class="dot" style="background:var(--s1)"></i>Психологи</span><span class="lg-tr"><i class="dot" style="background:var(--s2)"></i>Стажёры</span></div>
       <div id="dayLine"></div></div>
   </div>
   <div class="card na" id="weeklyNA" style="margin-top:16px"><p></p></div>
@@ -147,13 +147,16 @@ footer{margin-top:56px;font-size:12.5px;color:var(--faint)}
 <section id="tr">
   <h2>3. Стажёры</h2>
   <div class="eyebrow" id="trEyebrow"></div>
+  <div class="card na" id="trNA"><p></p></div>
+  <div id="trBlock">
   <div class="grid g2">
     <div class="card"><h3>Рейтинг по числу сессий</h3><p class="cap" id="trRankCap"></p><div id="trRank"></div></div>
     <div class="card scroll"><h3>Динамика по месяцам</h3><p class="cap">Сессии каждого стажёра по месяцам и изменение к предыдущему</p><div id="trMonths"></div></div>
   </div>
   <div class="card scroll" style="margin-top:16px" id="trWeekCard"><h3>Динамика по неделям</h3><p class="cap">Сессии каждого стажёра по неделям. * — неполная неделя</p><div id="trHeat"></div></div>
-  <div class="card scroll" style="margin-top:16px"><h3>UTM-метки в записях к стажёрам</h3><p class="cap">Значения из столбцов utm_source / utm_medium / utm_campaign как есть. В части строк поля, судя по значениям, заполнены в другом порядке — они не исправлялись</p>
+  <div class="card scroll" style="margin-top:16px" id="trUtmCard"><h3>UTM-метки в записях к стажёрам</h3><p class="cap">Значения из столбцов utm_source / utm_medium / utm_campaign как есть. В части строк поля, судя по значениям, заполнены в другом порядке — они не исправлялись</p>
     <div class="grid g2"><div id="trUtm"></div><div id="trUtmCombo"></div></div></div>
+  </div>
 </section>
 
 <section id="new">
@@ -172,29 +175,8 @@ footer{margin-top:56px;font-size:12.5px;color:var(--faint)}
   <p class="note" style="margin-top:14px">Внутри месяца в таблице новых контактов дат нет, поэтому недельной динамики обращений нет — только сравнение месяцев. Тип страницы показывает, где человек оставил заявку, а не рекламный канал, через который он пришёл.</p>
 </section>
 
-<section id="promo">
-  <h2>5. Промокоды</h2>
-  <div class="eyebrow">Столбец PROMOCODE в таблицах психологов и стажёров</div>
-  <div id="promoBlock">
-    <div class="grid g4" id="promoKpis"></div>
-    <div class="grid g2" style="margin-top:16px">
-      <div class="card"><h3>Популярность промокодов</h3><p class="cap">Число сессий с промокодом</p>
-        <div class="legend"><span><i class="dot" style="background:var(--s1)"></i>Психологи</span><span><i class="dot" style="background:var(--s2)"></i>Стажёры</span></div>
-        <div id="promoRank"></div></div>
-      <div class="grid" style="align-content:start" id="promoWeekBlock">
-        <div class="card"><h3>Использование по неделям</h3><p class="cap">Сессии с промокодом. * — неполная неделя</p>
-          <div class="legend"><span><i class="dot" style="background:var(--s1)"></i>Психологи</span><span><i class="dot" style="background:var(--s2)"></i>Стажёры</span></div>
-          <div id="promoWeek"></div></div>
-        <div class="card scroll"><h3>Доля сессий с промокодом</h3><p class="cap">От всех сессий недели</p><div id="promoShare"></div></div>
-      </div>
-    </div>
-  </div>
-  <div class="card na" id="promoNA"><p></p></div>
-  <p class="note" style="margin-top:14px">В таблице новых контактов промокодов нет, поэтому связь «промокод → новое обращение» установить нельзя.</p>
-</section>
-
 <section id="summary">
-  <h2>6. Выводы</h2>
+  <h2>5. Выводы</h2>
   <div class="grid g2" style="margin-top:14px">
     <div class="card"><h3>Что показывают данные</h3><ul class="facts" id="facts"></ul></div>
     <div class="card"><h3>Ограничения анализа</h3><ul class="facts" id="limits"></ul></div>
@@ -208,11 +190,14 @@ footer{margin-top:56px;font-size:12.5px;color:var(--faint)}
 <script>
 const DATA = /*DATA*/null;
 const MS = DATA.months;
+MS.forEach(m=>{ if(m.has_tr===undefined) m.has_tr=!!m.tr;
+  if(!m.tr) m.tr={total:0,by_name:[],weekly_total:m.weeks?m.weeks.map(()=>0):null,weekly_by_name:{},daily:m.days?m.days.map(()=>0):null}; });
 const $ = s => document.querySelector(s);
 const fmt = n => n.toLocaleString('ru-RU');
 const f1 = v => v.toFixed(1).replace('.',',');
 const pct = (a,b,d=1) => b ? (a/b*100).toFixed(d).replace('.',',')+'%' : '—';
 const esc = s => String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const MSH = ['янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'];
 const MON = ['янв','фев','мар','апр','мая','июн','июл','авг','сен','окт','ноя','дек'];
 const MNAME = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
 const MGEN = ['январю','февралю','марту','апрелю','маю','июню','июлю','августу','сентябрю','октябрю','ноябрю','декабрю'];
@@ -251,13 +236,13 @@ function niceStep(max){const raw=max/4;const p=Math.pow(10,Math.floor(Math.log10
 function groupBars(el, cats, series){ REDRAW.push(()=>groupBars0(el,cats,series)); groupBars0(el,cats,series); }
 function groupBars0(el, cats, series){
   const w=Math.max(280,$(el).clientWidth||640),h=w<500?220:250,ml=36,mr=8,mt=16,mb=34, iw=w-ml-mr, ih=h-mt-mb;
-  const max=Math.max(1,...series.flatMap(s=>s.values)); const step=niceStep(max); const top=Math.ceil(max/step)*step;
+  const max=Math.max(1,...series.flatMap(s=>s.values).filter(v=>v!=null)); const step=niceStep(max); const top=Math.ceil(max/step)*step;
   const y=v=>mt+ih-v/top*ih; const gw=iw/cats.length; const bw=Math.min(40,(gw-18)/series.length);
   let s=`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Столбчатая диаграмма">`;
   for(let v=0;v<=top;v+=step){s+=`<line x1="${ml}" x2="${w-mr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-width="1"/><text x="${ml-6}" y="${y(v)+4}" text-anchor="end">${v}</text>`}
   cats.forEach((c,i)=>{
     const cx=ml+gw*i+gw/2, x0=cx-bw*series.length/2-(series.length-1);
-    series.forEach((se,j)=>{const v=se.values[i],x=x0+j*(bw+2),yy=y(v),hh=Math.max(0,mt+ih-yy),r=Math.min(4,hh);
+    series.forEach((se,j)=>{const v=se.values[i];if(v==null)return;const x=x0+j*(bw+2),yy=y(v),hh=Math.max(0,mt+ih-yy),r=Math.min(4,hh);
       s+=`<path d="M${x},${mt+ih}V${yy+r}q0,-${r} ${r},-${r}h${bw-2*r}q${r},0 ${r},${r}V${mt+ih}Z" fill="${se.color}" data-tip="<b>${c.label}</b><br>${se.name}: ${v}${c.tip?c.tip(v):''}"/>`;
       s+=`<text x="${x+bw/2}" y="${yy-5}" text-anchor="middle" style="fill:var(--ink);font-size:11px">${v}</text>`});
     s+=`<text x="${cx}" y="${h-12}" text-anchor="middle">${w<520&&c.short?c.short:c.label}</text>`;
@@ -302,23 +287,24 @@ function heat(el, cols, rows, color, {deltaCol=false}={}){
 function delta(cur,prev){if(prev==null||!prev)return '<span class="note">—</span>';const d=(cur-prev)/prev*100;const c=d>=0?'up':'down';return `<span class="${c}">${d>=0?'▲ +':'▼ '}${d.toFixed(0)}%</span>`}
 function absDelta(cur,prev){if(prev==null)return '<span class="note">—</span>';const d=cur-prev;if(!d)return '<span class="note">0</span>';return `<span class="${d>0?'up':'down'}">${d>0?'▲ +':'▼ '}${d}</span>`}
 function ppDelta(cur,prev){if(prev==null)return '<span class="note">—</span>';const d=cur-prev;return `<span class="${d>=0?'up':'down'}">${d>=0?'+':''}${d.toFixed(1).replace('.',',')} п.п.</span>`}
-const chgTxt=(cur,prev,pm)=>prev==null?'':(()=>{const d=(cur-prev)/prev*100;return `<span class="${d>=0?'up':'down'}">${d>=0?'▲ +':'▼ '}${d.toFixed(0)}% к ${MGEN[mi(pm)]}</span>`})();
+const chgTxt=(cur,prev,pm)=>!prev?'':(()=>{const d=(cur-prev)/prev*100;return `<span class="${d>=0?'up':'down'}">${d>=0?'▲ +':'▼ '}${d.toFixed(0)}% к ${MGEN[mi(pm)]}</span>`})();
 const get=(arr,k)=>{const x=arr.find(a=>a[0]===k);return x?x[1]:0};
 
 /* ---------- переключатель месяца ---------- */
 let cur = MS.length-1;
 try{const s=localStorage.getItem('gp-month');const i=MS.findIndex(m=>m.month===s);if(i>=0)cur=i}catch(_){}
-$('#mswitch').innerHTML = MS.map((m,i)=>`<button type="button" data-i="${i}">${mName(m)}</button>`).join('');
+const oneYear=new Set(MS.map(m=>m.month.slice(0,4))).size===1;
+$('#mswitch').innerHTML = MS.map((m,i)=>`<button type="button" data-i="${i}">${oneYear?MNAME[mi(m)]:mName(m)}</button>`).join('');
 $('#mswitch').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;cur=+b.dataset.i;try{localStorage.setItem('gp-month',MS[cur].month)}catch(_){}render()});
 
 function render(){
   REDRAW=[];
   const M=MS[cur], PM=cur>0?MS[cur-1]:null, upto=MS.slice(0,cur+1);
-  const P=M.psy,T=M.tr,N=M.new,PR=M.promo,ALL=P.total+T.total, W=M.weeks;
+  const P=M.psy,T=M.tr,N=M.new,ALL=P.total+T.total, W=M.weeks;
   const pALL=PM?PM.psy.total+PM.tr.total:null;
   document.querySelectorAll('#mswitch button').forEach((b,i)=>b.setAttribute('aria-pressed',i===cur));
-  $('#title').innerHTML=`${mName(M)}<span>сессии, обращения, промокоды</span>`;
-  $('#lede').innerHTML=`Три выгрузки за месяц: оплаты психологов, записи к стажёрам и новые контакты.${PM?` Сравнение — с предыдущим месяцем (${mShort(PM)}).`:''} <span class="period">В отчёте: <b>${MS.map(mName).join(', ')}</b></span>`;
+  $('#title').innerHTML=`${mName(M)}<span>сессии и обращения</span>`;
+  $('#lede').innerHTML=`Выгрузки за месяц: оплаты психологов, ${M.has_tr?'записи к стажёрам, ':''}новые контакты.${PM?` Сравнение — с предыдущим месяцем (${mShort(PM)}).`:''} <span class="period">В отчёте: <b>${MS.map(mName).join(', ')}</b></span>`;
   $('#foot').textContent=`Good Point · внутренняя аналитика · источник: Excel-выгрузки за ${MS.map(m=>mShort(m)).join(' и ')} ${MS[MS.length-1].month.slice(0,4)}`;
   $('#ovEyebrow').textContent=`Проведённые сессии и обращения за ${MNAME[mi(M)].toLowerCase()}${PM?` · изменение к ${MGEN[mi(PM)]}`:''}`;
 
@@ -326,37 +312,38 @@ function render(){
   tiles('#kpis',[
     {lab:'Все сессии центра',num:fmt(ALL),chg:chgTxt(ALL,pALL,PM),sub:`психологи + стажёры`,hl:1},
     {lab:'Сессии психологов',num:fmt(P.total),chg:PM?chgTxt(P.total,PM.psy.total,PM):'',sub:`<i class="dot" style="background:var(--s1)"></i>${pct(P.total,ALL)} · ${P.by_name.length} специалистов`},
-    {lab:'Сессии стажёров',num:fmt(T.total),chg:PM?chgTxt(T.total,PM.tr.total,PM):'',sub:`<i class="dot" style="background:var(--s2)"></i>${pct(T.total,ALL)} · ${T.by_name.length} стажёров`},
+    M.has_tr?{lab:'Сессии стажёров',num:fmt(T.total),chg:PM&&PM.has_tr?chgTxt(T.total,PM.tr.total,PM):'',sub:`<i class="dot" style="background:var(--s2)"></i>${pct(T.total,ALL)} · ${T.by_name.length} стажёров`}:{lab:'Сессии стажёров',num:'—',sub:'стажёров в этом месяце не было'},
     {lab:'Новые обращения',num:fmt(N.total),chg:PM?chgTxt(N.total,PM.new.total,PM):'',sub:`новых контактов · ${N.leads_total} заявок. Не входят в число сессий`}
   ]);
   $('#ratio').innerHTML=`<div class="ratio"><div style="width:${P.total/ALL*100}%;background:var(--s1)" data-tip="Психологи: ${P.total} (${pct(P.total,ALL)})"></div><div style="width:${T.total/ALL*100}%;background:var(--s2)" data-tip="Стажёры: ${T.total} (${pct(T.total,ALL)})"></div></div>
-  <div class="legend" style="justify-content:space-between"><span><i class="dot" style="background:var(--s1)"></i>Психологи · <b style="color:var(--ink)">${P.total}</b> · ${pct(P.total,ALL)}</span><span><i class="dot" style="background:var(--s2)"></i>Стажёры · <b style="color:var(--ink)">${T.total}</b> · ${pct(T.total,ALL)}</span></div>
-  <p class="note">В среднем ${f1(P.total/P.by_name.length)} сессии на психолога и ${f1(T.total/T.by_name.length)} на стажёра за месяц.${PM?` Месяцем ранее доля стажёров была ${pct(PM.tr.total,pALL)}.`:''}</p>`;
-  groupBars('#monthBars',MS.map(m=>({label:MNAME[mi(m)]+' '+m.month.slice(2,4),short:MON[mi(m)]})),[{name:'Психологи',color:'var(--s1)',values:MS.map(m=>m.psy.total)},{name:'Стажёры',color:'var(--s2)',values:MS.map(m=>m.tr.total)}]);
+  <div class="legend" style="justify-content:space-between"><span><i class="dot" style="background:var(--s1)"></i>Психологи · <b style="color:var(--ink)">${P.total}</b> · ${pct(P.total,ALL)}</span>${M.has_tr?`<span><i class="dot" style="background:var(--s2)"></i>Стажёры · <b style="color:var(--ink)">${T.total}</b> · ${pct(T.total,ALL)}</span>`:''}</div>
+  <p class="note">В среднем ${f1(P.total/P.by_name.length)} сессии на психолога${M.has_tr?` и ${f1(T.total/T.by_name.length)} на стажёра`:''} за месяц.${!M.has_tr?' Стажёров в этом месяце не было — все сессии проведены психологами.':PM&&PM.has_tr?` Месяцем ранее доля стажёров была ${pct(PM.tr.total,pALL)}.`:''}</p>`;
+  groupBars('#monthBars',MS.map(m=>({label:MNAME[mi(m)]+' '+m.month.slice(2,4),short:MSH[mi(m)]})),[{name:'Психологи',color:'var(--s1)',values:MS.map(m=>m.psy.total)},{name:'Стажёры',color:'var(--s2)',values:MS.map(m=>m.has_tr?m.tr.total:null)}]);
   (()=>{let t=`<table><thead><tr><th>Месяц</th><th>Психологи</th><th>Δ</th><th>Стажёры</th><th>Δ</th><th>Всего сессий</th><th>Δ</th><th>Новые контакты</th><th>Δ</th><th>Заявок</th></tr></thead><tbody>`;
     MS.forEach((m,i)=>{const p=i?MS[i-1]:null,a=m.psy.total+m.tr.total,pa=p?p.psy.total+p.tr.total:null;
-      t+=`<tr${i===cur?' style="background:var(--accent-soft)"':''}><td>${mName(m)}</td><td>${m.psy.total}</td><td>${delta(m.psy.total,p&&p.psy.total)}</td><td>${m.tr.total}</td><td>${delta(m.tr.total,p&&p.tr.total)}</td><td><b>${a}</b></td><td>${delta(a,pa)}</td><td>${m.new.total}</td><td>${delta(m.new.total,p&&p.new.total)}</td><td>${m.new.leads_total}</td></tr>`});
+      t+=`<tr${i===cur?' style="background:var(--accent-soft)"':''}><td>${mName(m)}</td><td>${m.psy.total}</td><td>${delta(m.psy.total,p&&p.psy.total)}</td><td>${m.has_tr?m.tr.total:'—'}</td><td>${m.has_tr?delta(m.tr.total,p&&p.has_tr?p.tr.total:null):'<span class="note">—</span>'}</td><td><b>${a}</b></td><td>${delta(a,pa)}</td><td>${m.new.total}</td><td>${delta(m.new.total,p&&p.new.total)}</td><td>${m.new.leads_total}</td></tr>`});
     $('#monthTable').innerHTML=t+'</tbody></table>'})();
 
+  document.querySelectorAll('#weeklyBlock .lg-tr').forEach(e=>e.hidden=!M.has_tr);
   show('#weeklyBlock',M.has_dates); show('#weeklyNA',!M.has_dates);
   if(M.has_dates){
     const first=W[0],last=W[W.length-1];
     $('#weekCap').textContent=`Неделя = пн–вс.${W.some(w=>w.days<7)?` Неполные недели (${W.filter(w=>w.days<7).map(w=>wlabel(w).replace('*','')).join(', ')}) отмечены звёздочкой — для сравнения используйте среднее в день в таблице ниже`:''}`;
-    groupBars('#weekBars',W.map(w=>({label:wlabel(w),short:wlabel(w).replace(/ \S+?(\*?)$/,'$1'),tip:v=>`<br>в среднем ${f1(v/w.days)} в день (${w.days} дн.)`})),[{name:'Психологи',color:'var(--s1)',values:P.weekly_total},{name:'Стажёры',color:'var(--s2)',values:T.weekly_total}]);
+    groupBars('#weekBars',W.map(w=>({label:wlabel(w),short:wlabel(w).replace(/ \S+?(\*?)$/,'$1'),tip:v=>`<br>в среднем ${f1(v/w.days)} в день (${w.days} дн.)`})),[{name:'Психологи',color:'var(--s1)',values:P.weekly_total},...(M.has_tr?[{name:'Стажёры',color:'var(--s2)',values:T.weekly_total}]:[])]);
     let t=`<table><thead><tr><th>Неделя</th><th>Дней</th><th>Психологи</th><th>в день</th><th>Δ</th><th>Стажёры</th><th>в день</th><th>Δ</th><th>Всего</th><th>в день</th><th>Δ</th></tr></thead><tbody>`;
     let pp=null,pt=null,pa=null; const nd=M.days.length;
     W.forEach((w,i)=>{const p=P.weekly_total[i]/w.days,tt=T.weekly_total[i]/w.days,a=p+tt;
-      t+=`<tr><td>${wlabel(w)}</td><td>${w.days}</td><td>${P.weekly_total[i]}</td><td>${f1(p)}</td><td>${delta(p,pp)}</td><td>${T.weekly_total[i]}</td><td>${f1(tt)}</td><td>${delta(tt,pt)}</td><td><b>${P.weekly_total[i]+T.weekly_total[i]}</b></td><td>${f1(a)}</td><td>${delta(a,pa)}</td></tr>`;pp=p;pt=tt;pa=a});
-    $('#weekTable').innerHTML=t+`<tr class="tot"><td>${MNAME[mi(M)]}</td><td>${nd}</td><td>${P.total}</td><td>${f1(P.total/nd)}</td><td></td><td>${T.total}</td><td>${f1(T.total/nd)}</td><td></td><td>${ALL}</td><td>${f1(ALL/nd)}</td><td></td></tr></tbody></table>`;
-    dayLine('#dayLine',M.days,[{name:'Психологи',color:'var(--s1)',values:P.daily},{name:'Стажёры',color:'var(--s2)',values:T.daily}]);
+      t+=`<tr><td>${wlabel(w)}</td><td>${w.days}</td><td>${P.weekly_total[i]}</td><td>${f1(p)}</td><td>${delta(p,pp)}</td><td>${M.has_tr?T.weekly_total[i]:'—'}</td><td>${M.has_tr?f1(tt):'—'}</td><td>${M.has_tr?delta(tt,pt):'—'}</td><td><b>${P.weekly_total[i]+T.weekly_total[i]}</b></td><td>${f1(a)}</td><td>${delta(a,pa)}</td></tr>`;pp=p;pt=tt;pa=a});
+    $('#weekTable').innerHTML=t+`<tr class="tot"><td>${MNAME[mi(M)]}</td><td>${nd}</td><td>${P.total}</td><td>${f1(P.total/nd)}</td><td></td><td>${M.has_tr?T.total:'—'}</td><td>${M.has_tr?f1(T.total/nd):'—'}</td><td></td><td>${ALL}</td><td>${f1(ALL/nd)}</td><td></td></tr></tbody></table>`;
+    dayLine('#dayLine',M.days,[{name:'Психологи',color:'var(--s1)',values:P.daily},...(M.has_tr?[{name:'Стажёры',color:'var(--s2)',values:T.daily}]:[])]);
   } else {
     $('#weeklyNA p').innerHTML=`<b style="color:var(--ink)">Недельная и дневная динамика за ${MNAME[mi(M)].toLowerCase()} недоступна.</b> В выгрузках психологов и стажёров за этот месяц нет столбца «Дата создания», поэтому распределить сессии по неделям и дням нельзя. ${MS.filter(m=>m.has_dates).length?`Эти графики есть за: ${MS.filter(m=>m.has_dates).map(mName).join(', ')} — переключите месяц вверху страницы.`:''}`;
   }
 
   /* 2. психологи */
   const monthCols=upto.map(m=>({label:MNAME[mi(m)]}));
-  const byMonthRows=(key,curArr)=>{const names=[...curArr.map(x=>x[0]),...new Set(upto.flatMap(m=>m[key].by_name.map(x=>x[0])).filter(n=>!curArr.some(x=>x[0]===n)))];
-    return names.map(n=>[n,upto.map(m=>get(m[key].by_name,n))])};
+  const byMonthRows=(key,curArr,ms=upto)=>{const names=[...curArr.map(x=>x[0]),...new Set(ms.flatMap(m=>m[key].by_name.map(x=>x[0])).filter(n=>!curArr.some(x=>x[0]===n)))];
+    return names.map(n=>[n,ms.map(m=>get(m[key].by_name,n))])};
   $('#psyEyebrow').textContent=`${P.total} сессий · ${P.by_name.length} специалистов · среднее ${f1(P.total/P.by_name.length)} на специалиста`;
   $('#psyRankCap').textContent=`Сессий за ${MNAME[mi(M)].toLowerCase()} и доля от всех сессий психологов`;
   hbars('#psyRank',simple(P.by_name,'var(--s1)'),{shareOf:P.total});
@@ -370,14 +357,22 @@ function render(){
   if(M.has_dates) heat('#psyHeat',W.map(w=>({label:wlabel(w)})),P.by_name.map(x=>[x[0],P.weekly_by_name[x[0]]]),'var(--s1)');
 
   /* 3. стажёры */
+  show('#trBlock',M.has_tr); show('#trNA',!M.has_tr);
+  if(!M.has_tr){ const first=MS.find(m=>m.has_tr); $('#trEyebrow').textContent='';
+    $('#trNA p').innerHTML=`<b style="color:var(--ink)">В ${MPREP[mi(M)]} стажёров не было.</b> ${first?`Программа стажёров в отчёте начинается с ${MGEN[mi(first)].replace(/ю$/,'я')} — переключите месяц вверху страницы.`:''}`; }
+  else {
+  const uptoTr=upto.filter(m=>m.has_tr);
   $('#trEyebrow').textContent=`${T.total} сессий · ${T.by_name.length} стажёров · среднее ${f1(T.total/T.by_name.length)} на стажёра`;
   $('#trRankCap').textContent=`Сессий за ${MNAME[mi(M)].toLowerCase()} и доля от всех сессий стажёров`;
   hbars('#trRank',simple(T.by_name,'var(--s2)'),{shareOf:T.total});
-  heat('#trMonths',monthCols,byMonthRows('tr',T.by_name),'var(--s2)',{deltaCol:true});
+  heat('#trMonths',uptoTr.map(m=>({label:MNAME[mi(m)]})),byMonthRows('tr',T.by_name,uptoTr),'var(--s2)',{deltaCol:true});
   show('#trWeekCard',M.has_dates);
   if(M.has_dates) heat('#trHeat',W.map(w=>({label:wlabel(w)})),T.by_name.map(x=>[x[0],T.weekly_by_name[x[0]]]),'var(--s2)');
+  show('#trUtmCard',!!M.tr_utm_source);
+  if(M.tr_utm_source){
   hbars('#trUtm',M.tr_utm_source.map(([l,v])=>({label:'utm_source: '+l,total:v,parts:[{v,color:l==='Не указан'?'var(--faint)':'var(--s2)'}]})),{shareOf:T.total});
-  $('#trUtmCombo').innerHTML=`<table><thead><tr><th>source / medium / campaign</th><th>Сессий</th></tr></thead><tbody>${M.tr_utm_combo.map(([k,v])=>`<tr><td>${esc(k)}</td><td>${v}</td></tr>`).join('')}</tbody></table>`;
+  $('#trUtmCombo').innerHTML=`<table><thead><tr><th>source / medium / campaign</th><th>Сессий</th></tr></thead><tbody>${M.tr_utm_combo.map(([k,v])=>`<tr><td>${esc(k)}</td><td>${v}</td></tr>`).join('')}</tbody></table>`;}
+  }
 
   /* 4. новые обращения */
   const utmKnown=N.utm_source.filter(x=>x[0]!=='Не указан').reduce((a,x)=>a+x[1],0);
@@ -398,32 +393,14 @@ function render(){
   hbars('#newUtm',N.utm_source.map(([l,v])=>({label:l,total:v,parts:[{v,color:l==='Не указан'?'var(--faint)':'var(--s3)'}]})),{shareOf:N.total,unit:'конт.'});
   hbars('#newLeads',N.leads_per_deal.map(([k,v])=>({label:`${k} ${k===1?'заявка':k<5?'заявки':'заявок'}`,total:v,parts:[{v,color:'var(--s3)'}]})),{shareOf:N.total,unit:'конт.'});
 
-  /* 5. промокоды */
-  show('#promoBlock',!!PR); show('#promoNA',!PR);
-  if(PR){
-    tiles('#promoKpis',[
-      {lab:'Сессий с промокодом',num:PR.psy_rows+PR.tr_rows,sub:`${pct(PR.psy_rows+PR.tr_rows,ALL)} всех сессий`,hl:1},
-      {lab:'У психологов',num:PR.psy_rows,sub:`${pct(PR.psy_rows,P.total)} сессий психологов`},
-      {lab:'У стажёров',num:PR.tr_rows,sub:`${pct(PR.tr_rows,T.total)} сессий стажёров`},
-      {lab:'Разных промокодов',num:PR.codes.length,sub:PR.codes.length?`самый частый — ${PR.codes[0][0]} (${PR.codes[0][1]+PR.codes[0][2]})`:''}
-    ]);
-    hbars('#promoRank',PR.codes.map(([c,a,b])=>({label:c,total:a+b,parts:[{v:a,color:'var(--s1)',name:'Психологи'},{v:b,color:'var(--s2)',name:'Стажёры'}]})),{shareOf:PR.psy_rows+PR.tr_rows,unit:'сес.'});
-    show('#promoWeekBlock',M.has_dates);
-    if(M.has_dates){
-      groupBars('#promoWeek',W.map(w=>({label:wlabel(w),short:wlabel(w).replace(/ \S+?(\*?)$/,'$1')})),[{name:'Психологи',color:'var(--s1)',values:PR.weekly_psy},{name:'Стажёры',color:'var(--s2)',values:PR.weekly_tr}]);
-      $('#promoShare').innerHTML=`<table><thead><tr><th>Неделя</th><th>Психологи</th><th>Стажёры</th></tr></thead><tbody>${W.map((w,i)=>`<tr><td>${wlabel(w)}</td><td>${PR.weekly_psy[i]} из ${P.weekly_total[i]} · <b>${pct(PR.weekly_psy[i],P.weekly_total[i],0)}</b></td><td>${PR.weekly_tr[i]} из ${T.weekly_total[i]} · <b>${pct(PR.weekly_tr[i],T.weekly_total[i],0)}</b></td></tr>`).join('')}</tbody></table>`;
-    }
-  } else {
-    const withP=MS.filter(m=>m.promo);
-    $('#promoNA p').innerHTML=`<b style="color:var(--ink)">Данных о промокодах за ${MNAME[mi(M)].toLowerCase()} нет.</b> В выгрузках психологов и стажёров за этот месяц нет столбца PROMOCODE. ${withP.length?`Промокоды есть за: ${withP.map(mName).join(', ')} — переключите месяц вверху страницы.`:''}`;
-  }
-
-  /* 6. выводы */
+  /* 5. выводы */
   const facts=[];
-  facts.push(`За ${MNAME[mi(M)].toLowerCase()} проведено <b>${ALL}</b> сессий: <b>${P.total}</b> у психологов и <b>${T.total}</b> у стажёров. Психологи ведут <b>${pct(P.total,ALL,0)}</b> нагрузки, стажёры — ${pct(T.total,ALL,0)}.`);
+  facts.push(M.has_tr?`За ${MNAME[mi(M)].toLowerCase()} проведено <b>${ALL}</b> сессий: <b>${P.total}</b> у психологов и <b>${T.total}</b> у стажёров. Психологи ведут <b>${pct(P.total,ALL,0)}</b> нагрузки, стажёры — ${pct(T.total,ALL,0)}.`:`За ${MNAME[mi(M)].toLowerCase()} психологи провели <b>${P.total}</b> сессий. Стажёров в этом месяце ещё не было.`);
   if(PM){
     const dP=P.total-PM.psy.total,dT=T.total-PM.tr.total;
-    facts.push(`К ${MGEN[mi(PM)]}: у психологов ${dP===0?'столько же сессий':`${dP>0?'на '+dP+' больше':'на '+(-dP)+' меньше'} (${delta(P.total,PM.psy.total)})`}, у стажёров ${dT===0?'столько же':`${dT>0?'на '+dT+' больше':'на '+(-dT)+' меньше'} (${delta(T.total,PM.tr.total)})`}. Доля стажёров в нагрузке изменилась с ${pct(PM.tr.total,pALL,0)} до ${pct(T.total,ALL,0)}.`);
+    const psyTxt=`у психологов ${dP===0?'столько же сессий':`${dP>0?'на '+dP+' больше':'на '+(-dP)+' меньше'} (${delta(P.total,PM.psy.total)})`}`;
+    const trTxt=!M.has_tr?'':!PM.has_tr?`. Стажёры появились в этом месяце: ${T.total} сессий, ${pct(T.total,ALL,0)} нагрузки`:`, у стажёров ${dT===0?'столько же':`${dT>0?'на '+dT+' больше':'на '+(-dT)+' меньше'} (${delta(T.total,PM.tr.total)})`}. Доля стажёров в нагрузке изменилась с ${pct(PM.tr.total,pALL,0)} до ${pct(T.total,ALL,0)}`;
+    facts.push(`К ${MGEN[mi(PM)]}: ${psyTxt}${trTxt}.`);
     const ch=byMonthRows('psy',P.by_name).map(([n,v])=>[n,v[v.length-1]-v[v.length-2],v[v.length-1],v[v.length-2]]);
     const up=[...ch].sort((a,b)=>b[1]-a[1]).filter(x=>x[1]>0).slice(0,3),dn=[...ch].sort((a,b)=>a[1]-b[1]).filter(x=>x[1]<0).slice(0,3);
     if(up.length||dn.length) facts.push(`Самый большой рост сессий у психологов: ${up.map(x=>`${x[0]} (${x[3]} → ${x[2]})`).join(', ')||'—'}. Самое большое снижение: ${dn.map(x=>`${x[0]} (${x[3]} → ${x[2]})`).join(', ')||'—'}.`);
@@ -432,19 +409,17 @@ function render(){
   }
   const v=P.by_name.map(x=>x[1]),top5=v.slice(0,5).reduce((a,b)=>a+b,0),t4=T.by_name.slice(0,4).reduce((a,x)=>a+x[1],0);
   facts.push(`Больше всего сессий у психологов ${P.by_name.slice(0,3).map(x=>`${x[0]} (${x[1]})`).join(', ')}. На топ-5 из ${v.length} приходится ${pct(top5,P.total,0)} сессий.`);
-  facts.push(`У стажёров лидируют ${T.by_name.slice(0,4).map(x=>`${x[0]} (${x[1]}${PM?`, было ${get(PM.tr.by_name,x[0])}`:''})`).join(', ')} — вместе ${pct(t4,T.total,0)} сессий стажёров.`);
+  if(M.has_tr) facts.push(`У стажёров лидируют ${T.by_name.slice(0,4).map(x=>`${x[0]} (${x[1]}${PM&&PM.has_tr?`, было ${get(PM.tr.by_name,x[0])}`:''})`).join(', ')} — вместе ${pct(t4,T.total,0)} сессий стажёров.`);
   if(M.has_dates){const pd=P.weekly_total.map((x,i)=>x/W[i].days);const mx=pd.indexOf(Math.max(...pd)),mn=pd.indexOf(Math.min(...pd));
     facts.push(`Внутри месяца у психологов больше всего сессий в день было ${wlabel(W[mx]).replace('*','')} (${f1(pd[mx])}), меньше всего — ${wlabel(W[mn]).replace('*','')} (${f1(pd[mn])}).`)}
   const nt=N.by_type;
   facts.push(`Новых контактов — <b>${N.total}</b>${PM?` (${delta(N.total,PM.new.total)} к ${MGEN[mi(PM)]})`:''}, они оставили ${N.leads_total} заявок. По первой заявке чаще всего приходят ${nt.slice(0,2).map(x=>`со страницы «${x[0]}» (${x[1]}, ${pct(x[1],N.total,0)}${PM?`; было ${pct(get(PM.new.by_type,x[0]),PM.new.total,0)}`:''})`).join(' и ')}.`);
   facts.push(`Рекламный источник (utm_source) в первой заявке указан только у ${utmKnown} из ${N.total} контактов${utmKnown?` (${N.utm_source.filter(x=>x[0]!=='Не указан').map(x=>x[0]).join(', ')})`:''}. Оценить вклад каналов по этим данным нельзя.`);
-  if(PR) facts.push(`Промокоды есть в ${pct(PR.psy_rows,P.total,0)} сессий психологов и в ${pct(PR.tr_rows,T.total,0)} сессий стажёров. Лидер — ${PR.codes[0][0]} (${PR.codes[0][1]+PR.codes[0][2]}).`);
   $('#facts').innerHTML=facts.map(x=>`<li>${x}</li>`).join('');
 
   const lim=[];
-  const noDates=MS.filter(m=>!m.has_dates),noPromo=MS.filter(m=>!m.promo);
+  const noDates=MS.filter(m=>!m.has_dates);
   if(noDates.length) lim.push(`В выгрузках за ${noDates.map(m=>MNAME[mi(m)].toLowerCase()).join(', ')} нет даты создания записи — недельной и дневной динамики за ${noDates.length>1?'эти месяцы':'этот месяц'} нет.`);
-  if(noPromo.length) lim.push(`В выгрузках за ${noPromo.map(m=>MNAME[mi(m)].toLowerCase()).join(', ')} нет столбца PROMOCODE — промокоды за ${noPromo.length>1?'эти месяцы':'этот месяц'} не посчитаны.`);
   lim.push('В таблице новых контактов нет дат внутри месяца — обращения сравниваются только по месяцам.');
   lim.push('utm_source есть только в адресах части заявок; у большинства контактов источник не указан. Источник определяется по первой заявке; тип страницы — это место заявки, а не канал привлечения.');
   lim.push('Нет идентификаторов клиентов: уникальных и повторных клиентов не считали, записи между таблицами и месяцами не сопоставляли.');
